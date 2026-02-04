@@ -25,7 +25,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     // --- 集計ロジック (ReactのuseMemo部分) ---
     DateTime startDate;
     if (_period == Period.week) {
-      startDate = now.subtract(const Duration(days: 6));
+      // Calculate start of week (Monday) using isoWeekday (or subtract weekday - 1)
+      final int daysToSubtract = now.weekday - 1;
+      startDate = now.subtract(Duration(days: daysToSubtract));
       startDate = DateTime(startDate.year, startDate.month, startDate.day);
     } else if (_period == Period.month) {
       startDate = DateTime(now.year, now.month, 1);
@@ -48,7 +50,19 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final totalPacks = filteredLogs.length; // 1回記録=1箱と仮定
 
     // 経過日数の計算
-    final diff = now.difference(startDate).inDays + 1;
+    // 経過日数の計算 (PRO版でない場合のデータ保持期間を考慮)
+    DateTime effectiveStartDate = startDate;
+    if (!data.isPro) {
+      final limitDate = now.subtract(const Duration(days: 90));
+      // limitDateを0時0分0秒に正規化（日数計算の整合性のため）
+      final limitDay = DateTime(limitDate.year, limitDate.month, limitDate.day);
+      
+      if (limitDay.isAfter(startDate)) {
+        effectiveStartDate = limitDay;
+      }
+    }
+
+    final diff = now.difference(effectiveStartDate).inDays + 1;
     final daysDiff = diff < 1 ? 1 : diff;
 
     // 1日平均本数 (1箱20本換算)
